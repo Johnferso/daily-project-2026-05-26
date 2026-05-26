@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agente Local / Local Agent</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 24px; padding-bottom: 16px;
+    border-bottom: 1px solid #334155;
+  }
+  h1 { font-size: 1.75rem; color: #38bdf8; }
+  .subtitle { color: #94a3b8; font-size: 0.9rem; margin-top: 4px; }
+  .lang-toggle {
+    background: #1e293b; border: 1px solid #475569;
+    color: #e2e8f0; padding: 8px 14px; border-radius: 6px;
+    cursor: pointer; font-size: 0.85rem; font-weight: 600;
+  }
+  .lang-toggle:hover { background: #334155; }
+  .input-area {
+    background: #1e293b; border: 1px solid #334155;
+    border-radius: 10px; padding: 18px; margin-bottom: 20px;
+  }
+  label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 8px; font-weight: 600; }
+  textarea {
+    width: 100%; min-height: 80px; padding: 12px;
+    background: #0f172a; border: 1px solid #475569; border-radius: 6px;
+    color: #e2e8f0; font-family: inherit; font-size: 0.95rem; resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: #38bdf8; }
+  .examples {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
+  }
+  .example-btn {
+    background: #334155; border: none; color: #e2e8f0;
+    padding: 6px 12px; border-radius: 20px; cursor: pointer; font-size: 0.78rem;
+  }
+  .example-btn:hover { background: #475569; }
+  .actions { display: flex; gap: 10px; margin-top: 14px; }
+  .btn-primary {
+    background: #38bdf8; color: #0f172a; border: none;
+    padding: 10px 20px; border-radius: 6px; cursor: pointer;
+    font-weight: 700; font-size: 0.95rem; flex: 1;
+  }
+  .btn-primary:hover { background: #0ea5e9; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-secondary {
+    background: transparent; color: #94a3b8; border: 1px solid #475569;
+    padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 0.95rem;
+  }
+  .btn-secondary:hover { background: #334155; color: #e2e8f0; }
+  .timeline {
+    background: #1e293b; border: 1px solid #334155;
+    border-radius: 10px; padding: 18px; min-height: 200px;
+  }
+  .timeline-title { font-size: 1rem; color: #38bdf8; margin-bottom: 14px; font-weight: 600; }
+  .empty-state { color: #64748b; font-style: italic; text-align: center; padding: 30px; }
+  .step {
+    border-left: 3px solid #475569; padding: 10px 14px; margin-bottom: 12px;
+    background: #0f172a; border-radius: 0 8px 8px 0;
+    animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+  .step.thought { border-left-color: #a78bfa; }
+  .step.action { border-left-color: #fbbf24; }
+  .step.observation { border-left-color: #34d399; }
+  .step.final { border-left-color: #38bdf8; background: #0c2942; }
+  .step-header {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px;
+    margin-bottom: 6px; font-weight: 700;
+  }
+  .step.thought .step-header { color: #a78bfa; }
+  .step.action .step-header { color: #fbbf24; }
+  .step.observation .step-header { color: #34d399; }
+  .step.final .step-header { color: #38bdf8; }
+  .step-content { font-size: 0.92rem; line-height: 1.5; color: #e2e8f0; }
+  .step-num { background: #334155; padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; }
+  footer { text-align: center; margin-top: 30px; font-size: 0.8rem; color: #64748b; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1 data-i18n="title">Agente Local</h1>
+      <div class="subtitle" data-i18n="subtitle">Loop ReAct simulado, 100% no navegador</div>
+    </div>
+    <button class="lang-toggle" id="langToggle">EN</button>
+  </header>
+
+  <div class="input-area">
+    <label data-i18n="objLabel" for="objective">Qual é o seu objetivo?</label>
+    <textarea id="objective" data-i18n-ph="objPh" placeholder="Ex: Calcule 25 * 4 e busque informações sobre Marte."></textarea>
+    <div class="examples" id="examples"></div>
+    <div class="actions">
+      <button class="btn-primary" id="runBtn" data-i18n="runBtn">Executar Agente</button>
+      <button class="btn-secondary" id="clearBtn" data-i18n="clearBtn">Limpar</button>
+    </div>
+  </div>
+
+  <div class="timeline">
+    <div class="timeline-title" data-i18n="tlTitle">Linha do Tempo do Agente</div>
+    <div id="timeline">
+      <div class="empty-state" data-i18n="empty">Digite um objetivo e clique em executar para ver o agente em ação.</div>
+    </div>
+  </div>
+
+  <footer data-i18n="footer">Demonstração educacional — todas as ferramentas são mockadas. Sem chamadas externas.</footer>
+</div>
+
+<script>
+const I18N = {
+  pt: {
+    title: 'Agente Local',
+    subtitle: 'Loop ReAct simulado, 100% no navegador',
+    objLabel: 'Qual é o seu objetivo?',
+    objPh: 'Ex: Calcule 25 * 4 e busque informações sobre Marte.',
+    runBtn: 'Executar Agente',
+    clearBtn: 'Limpar',
+    tlTitle: 'Linha do Tempo do Agente',
+    empty: 'Digite um objetivo e clique em executar para ver o agente em ação.',
+    footer: 'Demonstração educacional — todas as ferramentas são mockadas. Sem chamadas externas.',
+    thought: 'Pensamento',
+    action: 'Ação',
+    observation: 'Observação',
+    final: 'Resposta Final',
+    examples: [
+      'Calcule 25 * 4',
+      'Busque informações sobre Marte',
+      'Calcule 100 / 5 e salve o resultado em nota.txt',
+      'Procure dados sobre Python'
+    ],
+    needObj: 'Por favor, digite um objetivo primeiro.',
+    planThought: 'Vou analisar o objetivo e decidir quais ferramentas usar.',
+    calcThought: 'Detectei uma operação matemática. Vou usar a calculadora.',
+    searchThought: 'O usuário pediu informações. Vou usar a busca.',
+    writeThought: 'Preciso salvar dados em arquivo. Vou usar escrever-arquivo.',
+    doneThought: 'Coletei informações suficientes. Vou finalizar.',
+    calcAct: 'calculadora(',
+    searchAct: 'buscar("',
+    writeAct: 'escreverArquivo("',
+    calcObs: 'Resultado: ',
+    searchObs: 'Encontrei: ',
+    writeObs: 'Arquivo salvo: ',
+    finalMsg: 'Concluí o objetivo. Resumo das ações: ',
+    searchData: {
+      marte: 'Marte é o quarto planeta do Sistema Solar. Possui dois satélites: Fobos e Deimos.',
+      python: 'Python é uma linguagem de programação de alto nível, criada em 1991 por Guido van Rossum.',
+      sol: 'O Sol é uma estrela do tipo G2V que contém 99,86% da massa do Sistema Solar.',
+      default: 'Resultados genéricos da busca simulada para o termo solicitado.'
+    }
+  },
+  en: {
+    title: 'Local Agent',
+    subtitle: 'Simulated ReAct loop, 100% in the browser',
+    objLabel: 'What is your goal?',
+    objPh: 'E.g.: Calculate 25 * 4 and search for info about Mars.',
+    runBtn: 'Run Agent',
+    clearBtn: 'Clear',
+    tlTitle: 'Agent Timeline',
+    empty: 'Type a goal and click run to see the agent in action.',
+    footer: 'Educational demo — all tools are mocked. No external calls.',
+    thought: 'Thought',
+    action: 'Action',
+    observation: 'Observation',
+    final: 'Final Answer',
+    examples: [
+      'Calculate 25 * 4',
+      'Search info about Mars',
+      'Calculate 100 / 5 and save result to note.txt',
+      'Search data about Python'
+    ],
+    needObj: 'Please type a goal first.',
+    planThought: 'I will analyze the goal and decide which tools to use.',
+    calcThought: 'Detected a math operation. I will use the calculator.',
+    searchThought: 'User asked for information. I will use search.',
+    writeThought: 'I need to save data to a file. I will use write-file.',
+    doneThought: 'Collected enough information. Wrapping up.',
+    calcAct: 'calculator(',
+    searchAct: 'search("',
+    writeAct: 'writeFile("',
+    calcObs: 'Result: ',
+    searchObs: 'Found: ',
+    writeObs: 'File saved: ',
+    finalMsg: 'Goal accomplished. Action summary: ',
+    searchData: {
+      marte: 'Mars is the fourth planet in the Solar System. It has two moons: Phobos and Deimos.',
+      python: 'Python is a high-level programming language, created in 1991 by Guido van Rossum.',
+      sol: 'The Sun is a G2V-type star containing 99.86% of the Solar System mass.',
+      default: 'Generic simulated search results for the requested term.'
+    }
+  }
+};
+
+let LANG = 'pt';
+let running = false;
+let stepCount = 0;
+
+function t(key) { return I18N[LANG][key]; }
+
+function applyI18n() {
+  document.documentElement.lang = LANG === 'pt' ? 'pt-BR' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (I18N[LANG][k]) el.textContent = I18N[LANG][k];
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+    const k = el.getAttribute('data-i18n-ph');
+    if (I18N[LANG][k]) el.placeholder = I18N[LANG][k];
+  });
+  document.getElementById('langToggle').textContent = LANG === 'pt' ? 'EN' : 'PT';
+  renderExamples();
+}
+
+function renderExamples() {
+  const box = document.getElementById('examples');
+  box.innerHTML = '';
+  I18N[LANG].examples.forEach(ex => {
+    const b = document.createElement('button');
+    b.className = 'example-btn';
+    b.textContent = ex;
+    b.type = 'button';
+    b.addEventListener('click', () => { document.getElementById('objective').value = ex; });
+    box.appendChild(b);
+  });
+}
+
+function addStep(kind, content) {
+  stepCount++;
+  const tl = document.getElementById('timeline');
+  if (tl.querySelector('.empty-state')) tl.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'step ' + kind;
+  div.setAttribute('data-kind', kind);
+  const labelMap = { thought: t('thought'), action: t('action'), observation: t('observation'), final: t('final') };
+  const header = document.createElement('div');
+  header.className = 'step-header';
+  header.innerHTML = '<span>' + labelMap[kind] + '</span><span class="step-num">#' + stepCount + '</span>';
+  const body = document.createElement('div');
+  body.className = 'step-content';
+  body.textContent = content;
+  div.appendChild(header);
+  div.appendChild(body);
+  tl.appendChild(div);
+  return div;
+}
+
+function toolCalculator(expr) {
+  if (!/^[\d\s+\-*/().%]+$/.test(expr)) return 'ERROR: invalid expression';
+  try {
+    var val = Function('"use strict"; return (' + expr + ')')();
+    return String(val);
+  } catch (e) {
+    return 'ERROR: ' + e.message;
+  }
+}
+
+function toolSearch(term) {
+  const db = I18N[LANG].searchData;
+  const k = (term || '').toLowerCase();
+  if (k.indexOf('marte') >= 0 || k.indexOf('mars') >= 0) return db.marte;
+  if (k.indexOf('python') >= 0) return db.python;
+  if (k.indexOf('sol') >= 0 || k.indexOf('sun') >= 0) return db.sol;
+  return db.default;
+}
+
+const fakeFs = {};
+function toolWriteFile(name, content) {
+  fakeFs[name] = content;
+  return name + ' (' + content.length + ' bytes)';
+}
+
+function planActions(objective) {
+  const obj = (objective || '').toLowerCase();
+  const actions = [];
+  const mathMatch = obj.match(/[\d]+\s*[+\-*/x×÷][\d\s+\-*/x×÷().%]*[\d]/);
+  if (mathMatch) {
+    let expr = mathMatch[0].replace(/x/gi, '*').replace(/×/g, '*').replace(/÷/g, '/');
+    actions.push({ tool: 'calc', input: expr });
+  }
+  if (/(buscar|busque|procur|search|info)/i.test(objective || '')) {
+    const sm = (objective || '').match(/(?:sobre|about|on)\s+([\wÀ-ú\s]+?)(?:\.|$|,|\se\s|\sand\s)/i);
+    const term = sm ? sm[1].trim() : (objective || '').split(/\s+/).slice(-1)[0];
+    actions.push({ tool: 'search', input: term });
+  }
+  const writeMatch = (objective || '').match(/([a-zA-Z0-9_]+\.txt)/);
+  if (writeMatch && /(salv|save|escrev|write)/i.test(objective || '')) {
+    actions.push({ tool: 'write', input: writeMatch[1] });
+  }
+  return actions;
+}
+
+function delay(ms) { return new Promise(function(r){ setTimeout(r, ms); }); }
+
+async function runAgent(objective) {
+  if (!objective || !objective.trim()) {
+    if (typeof alert !== 'undefined') alert(t('needObj'));
+    return [];
+  }
+  running = true;
+  document.getElementById('runBtn').disabled = true;
+  stepCount = 0;
+  document.getElementById('timeline').innerHTML = '';
+
+  addStep('thought', t('planThought') + ' (' + objective + ')');
+  await delay(50);
+
+  const plan = planActions(objective);
+  const observations = [];
+
+  if (plan.length === 0) {
+    plan.push({ tool: 'search', input: objective });
+  }
+
+  for (const step of plan) {
+    if (step.tool === 'calc') {
+      addStep('thought', t('calcThought'));
+      addStep('action', t('calcAct') + step.input + ')');
+      const res = toolCalculator(step.input);
+      addStep('observation', t('calcObs') + res);
+      observations.push(step.input + ' = ' + res);
+    } else if (step.tool === 'search') {
+      addStep('thought', t('searchThought'));
+      addStep('action', t('searchAct') + step.input + '")');
+      const res = toolSearch(step.input);
+      addStep('observation', t('searchObs') + res);
+      observations.push(res);
+    } else if (step.tool === 'write') {
+      addStep('thought', t('writeThought'));
+      const content = observations.join(' | ') || 'data';
+      addStep('action', t('writeAct') + step.input + '", ...)');
+      const res = toolWriteFile(step.input, content);
+      addStep('observation', t('writeObs') + res);
+      observations.push(res);
+    }
+    await delay(50);
+  }
+
+  addStep('thought', t('doneThought'));
+  addStep('final', t('finalMsg') + observations.join(' | '));
+
+  running = false;
+  document.getElementById('runBtn').disabled = false;
+  return observations;
+}
+
+function clearAll() {
+  document.getElementById('objective').value = '';
+  const tl = document.getElementById('timeline');
+  tl.innerHTML = '';
+  const empty = document.createElement('div');
+  empty.className = 'empty-state';
+  empty.setAttribute('data-i18n', 'empty');
+  empty.textContent = t('empty');
+  tl.appendChild(empty);
+  stepCount = 0;
+}
+
+document.getElementById('langToggle').addEventListener('click', function() {
+  LANG = LANG === 'pt' ? 'en' : 'pt';
+  applyI18n();
+});
+document.getElementById('runBtn').addEventListener('click', function() {
+  runAgent(document.getElementById('objective').value);
+});
+document.getElementById('clearBtn').addEventListener('click', clearAll);
+
+window.__agent = {
+  planActions: planActions,
+  toolCalculator: toolCalculator,
+  toolSearch: toolSearch,
+  toolWriteFile: toolWriteFile,
+  setLang: function(l) { LANG = l; applyI18n(); },
+  getLang: function() { return LANG; },
+  runAgent: runAgent,
+  clearAll: function() { return clearAll(); },
+  getStepCount: function() { return stepCount; },
+  getTimelineSteps: function() { return document.querySelectorAll('#timeline .step').length; }
+};
+
+applyI18n();
+</script>
+</body>
+</html>
